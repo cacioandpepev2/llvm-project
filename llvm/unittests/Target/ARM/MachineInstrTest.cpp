@@ -10,6 +10,65 @@
 
 using namespace llvm;
 
+TEST(Thumb2InstrInfo, GetUnindexedOpcode) {
+  LLVMInitializeARMTargetInfo();
+  LLVMInitializeARMTarget();
+  LLVMInitializeARMTargetMC();
+
+  Triple TT("thumbv7a-none-eabi");
+  std::string Error;
+  const Target *T = TargetRegistry::lookupTarget(TT, Error);
+  ASSERT_NE(T, nullptr) << Error;
+
+  TargetOptions Options;
+  auto TM = std::unique_ptr<TargetMachine>(
+      T->createTargetMachine(TT, "generic", "", Options, std::nullopt,
+                             std::nullopt, CodeGenOptLevel::Default));
+  ASSERT_NE(TM, nullptr);
+
+  ARMSubtarget ST(TM->getTargetTriple(), std::string(TM->getTargetCPU()),
+                  std::string(TM->getTargetFeatureString()),
+                  *static_cast<const ARMBaseTargetMachine *>(TM.get()), false,
+                  TM->getTargetTriple().getDefaultFloatABI(),
+                  ARM::computeTargetABI(TM->getTargetTriple()));
+
+  const ARMBaseInstrInfo *TII = ST.getInstrInfo();
+
+  struct OpcodeMapping {
+    unsigned Indexed;
+    unsigned Unindexed;
+  };
+
+  constexpr OpcodeMapping Mappings[] = {
+      {ARM::t2LDR_PRE, ARM::t2LDRi8},
+      {ARM::t2LDR_POST, ARM::t2LDRi8},
+      {ARM::t2LDRB_PRE, ARM::t2LDRBi8},
+      {ARM::t2LDRB_POST, ARM::t2LDRBi8},
+      {ARM::t2LDRH_PRE, ARM::t2LDRHi8},
+      {ARM::t2LDRH_POST, ARM::t2LDRHi8},
+      {ARM::t2LDRSB_PRE, ARM::t2LDRSBi8},
+      {ARM::t2LDRSB_POST, ARM::t2LDRSBi8},
+      {ARM::t2LDRSH_PRE, ARM::t2LDRSHi8},
+      {ARM::t2LDRSH_POST, ARM::t2LDRSHi8},
+      {ARM::t2STR_PRE, ARM::t2STRi8},
+      {ARM::t2STR_POST, ARM::t2STRi8},
+      {ARM::t2STRB_PRE, ARM::t2STRBi8},
+      {ARM::t2STRB_POST, ARM::t2STRBi8},
+      {ARM::t2STRH_PRE, ARM::t2STRHi8},
+      {ARM::t2STRH_POST, ARM::t2STRHi8},
+      {ARM::t2LDRD_PRE, ARM::t2LDRDi8},
+      {ARM::t2LDRD_POST, ARM::t2LDRDi8},
+      {ARM::t2STRD_PRE, ARM::t2STRDi8},
+      {ARM::t2STRD_POST, ARM::t2STRDi8},
+  };
+
+  for (const OpcodeMapping &Mapping : Mappings)
+    EXPECT_EQ(TII->getUnindexedOpcode(Mapping.Indexed), Mapping.Unindexed)
+        << "Incorrect unindexed opcode for " << Mapping.Indexed;
+
+  EXPECT_EQ(TII->getUnindexedOpcode(ARM::t2MOVr), 0u);
+}
+
 TEST(MachineInstructionDoubleWidthResult, IsCorrect) {
   using namespace ARM;
 
